@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Case #001: The Perfect Match</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        noir: '#1a1a1a',
+                        gold: '#d4af37',
+                        goldDark: '#b5952f'
+                    },
+                    fontFamily: {
+                        sans: ['"Courier New"', 'Courier', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+
+    <style>
+        body {
+            background-color: #1a1a1a;
+            color: #d4af37;
+            overflow-x: hidden;
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        /* Base Stage Transitions */
+        .stage {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            min-height: 100vh;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            padding: 1.5rem;
+        }
+        
+        .stage.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        /* NEW: Slide Up Animation for Stage Content */
+        @keyframes fadeInUp {
+            0% { opacity: 0; transform: translateY(20px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+        .stage.active > div {
+            animation: fadeInUp 0.6s ease-out forwards;
+        }
+
+        /* Shake Animation for Wrong Answers */
+        .shake {
+            animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+
+        .btn-mobile {
+            min-height: 48px;
+        }
+
+        /* Pulsing Button Animation */
+        .pulse {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(212, 175, 55, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(212, 175, 55, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(212, 175, 55, 0); }
+        }
+
+        /* NEW: Photo Pop-in Animation */
+        @keyframes popIn {
+            0% { transform: scale(0.5) rotate(-10deg); opacity: 0; }
+            100% { transform: scale(1) rotate(2deg); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.8s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+
+        /* NEW: Glowing Text Animation */
+        @keyframes glowText {
+            0% { text-shadow: 0 0 5px rgba(212,175,55,0.4); }
+            50% { text-shadow: 0 0 20px rgba(212,175,55,1), 0 0 30px rgba(212,175,55,0.8); }
+            100% { text-shadow: 0 0 5px rgba(212,175,55,0.4); }
+        }
+        .animate-glow {
+            animation: glowText 2.5s infinite;
+        }
+
+        #btn-no {
+            position: relative;
+            transition: all 0.2s ease-out;
+        }
+
+        .scan-area {
+            touch-action: none;
+        }
+        #scan-progress {
+            transition: width 0.1s linear;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-gold selection:text-noir">
+
+    <section id="stage-1" class="stage active text-center">
+        <div class="border-2 border-gold p-6 rounded-lg max-w-sm w-full shadow-[0_0_15px_rgba(212,175,55,0.2)]">
+            <h2 class="text-sm tracking-widest uppercase mb-2 text-gray-400">Classified File</h2>
+            <h1 class="text-3xl font-bold mb-8 uppercase leading-tight">Case #001:<br>The Mystery of the Perfect Match</h1>
+            <p class="mb-8 text-sm opacity-80">Authorization required to access the evidence files.</p>
+            <button onclick="nextStage(2)" class="btn-mobile w-full bg-gold text-noir font-bold uppercase rounded hover:bg-goldDark transition-transform transform hover:scale-105">
+                Start Investigation
+            </button>
+        </div>
+    </section>
+
+    <section id="stage-2" class="stage text-center">
+        <div class="max-w-sm w-full">
+            <h2 class="text-xl font-bold mb-2 uppercase">Identity Verification</h2>
+            <p class="text-sm text-gray-400 mb-6">Hint: What's the name I prefer to call you?</p>
+            
+            <div id="passcode-display" class="border-b-2 border-gold h-12 mb-6 flex items-center justify-center text-2xl tracking-[0.2em] font-bold transition-colors"></div>
+
+            <div id="keyboard" class="grid grid-cols-7 gap-1 mb-4"></div>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="handleKey('SPACE')" class="btn-mobile bg-gray-800 rounded border border-gray-700 hover:border-gold transition-colors">SPACE</button>
+                <button onclick="handleKey('DEL')" class="btn-mobile bg-gray-800 rounded border border-gray-700 hover:border-gold transition-colors">DEL</button>
+            </div>
+            
+            <button onclick="checkPasscode()" class="btn-mobile w-full mt-4 bg-gold text-noir font-bold uppercase rounded hover:bg-goldDark transition-transform transform hover:scale-105">
+                Submit Credential
+            </button>
+        </div>
+    </section>
+
+    <section id="stage-3" class="stage text-center">
+        <div class="max-w-sm w-full">
+            <h2 class="text-xl font-bold mb-2 uppercase">Biometric Override</h2>
+            <p class="text-sm text-gray-400 mb-8">Press and hold the scanner to confirm physical presence.</p>
+            
+            <div class="relative w-48 h-48 mx-auto border-4 border-dashed border-gray-600 rounded-full flex items-center justify-center scan-area mb-8 transition-colors duration-300" 
+                 id="scanner-btn"
+                 onmousedown="startScan(event)" onmouseup="stopScan(event)" onmouseleave="stopScan(event)"
+                 ontouchstart="startScan(event)" ontouchend="stopScan(event)">
+                <span class="text-gray-500 font-bold tracking-widest pointer-events-none">HOLD</span>
+                
+                <div class="absolute bottom-[-30px] w-full h-4 bg-gray-800 rounded-full overflow-hidden border border-gray-600">
+                    <div id="scan-progress" class="h-full bg-gold w-0"></div>
+                </div>
+            </div>
+            
+            <p id="scan-status" class="text-sm text-gold opacity-0 transition-opacity duration-300">Scanning...</p>
+        </div>
+    </section>
+
+    <section id="stage-4" class="stage text-center">
+        <div class="max-w-sm w-full">
+            <h2 class="text-xl font-bold mb-2 uppercase">Decipher Evidence</h2>
+            <p class="text-sm text-gray-400 mb-6">Tap the letters to form the hidden message.</p>
+
+            <div id="scramble-answer" class="min-h-[48px] border-2 border-dashed border-gray-600 rounded mb-6 flex flex-wrap items-center justify-center p-2 gap-1 cursor-pointer transition-colors" onclick="clearScramble()"></div>
+            <p class="text-xs text-gray-500 mb-4">(Tap the box above to clear)</p>
+
+            <div id="scramble-letters" class="flex flex-wrap justify-center gap-2"></div>
+        </div>
+    </section>
+
+    <section id="stage-5" class="stage text-center">
+        <div class="max-w-sm w-full" id="interrogation-container">
+            <h2 class="text-xl font-bold mb-2 uppercase">The Interrogation</h2>
+            <p class="text-sm text-gray-400 mb-8">Security Check: Answer correctly to proceed.</p>
+            
+            <div id="q1-container" class="transition-opacity duration-500">
+                <p class="text-lg text-gold mb-6 font-bold">Where was our first kiss?</p>
+                <div class="flex flex-col gap-4">
+                    <button onclick="checkAnswer(1, this, false)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">In the car</button>
+                    <button onclick="checkAnswer(1, this, true)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">At my family house</button>
+                    <button onclick="checkAnswer(1, this, false)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">At the cinema</button>
+                </div>
+            </div>
+
+            <div id="q2-container" class="hidden opacity-0 transition-opacity duration-500">
+                <p class="text-lg text-gold mb-6 font-bold">What's the colour of the cloth you wore during our first kiss?</p>
+                <div class="flex flex-col gap-4">
+                    <button onclick="checkAnswer(2, this, false)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">Blue</button>
+                    <button onclick="checkAnswer(2, this, false)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">Black</button>
+                    <button onclick="checkAnswer(2, this, true)" class="btn-mobile bg-gray-900 border border-gray-600 rounded hover:border-gold transition-all duration-200">Red</button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="stage-6" class="stage text-center">
+        <div class="max-w-sm w-full flex flex-col items-center">
+            <h1 class="text-3xl font-bold text-gold mb-6 uppercase tracking-wider animate-glow">Case Solved</h1>
+            
+            <div class="w-56 h-56 border-4 border-gold p-1 mb-8 shadow-[0_0_20px_rgba(212,175,55,0.4)] rounded-sm bg-gray-800 flex items-center justify-center overflow-hidden animate-pop-in">
+                <img src="https://lh3.googleusercontent.com/d/1KYoarsqdEWdjUG1hxUItx_68zJWtYYvp" alt="Evidence of Us" class="w-full h-full object-cover">
+            </div>
+
+            <p class="text-xl font-bold mb-8">Will you be my girlfriend?</p>
+            
+            <div class="flex gap-4 w-full justify-center relative h-16">
+                <button id="btn-yes" onclick="triggerYes()" class="btn-mobile px-8 bg-gold text-noir font-bold uppercase rounded pulse w-1/2">
+                    Yes
+                </button>
+                <button id="btn-no" class="btn-mobile px-8 bg-gray-800 text-gray-400 font-bold uppercase rounded border border-gray-600 w-1/2 absolute right-0">
+                    No
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <script>
+        /* --- STATE MANAGEMENT --- */
+        function nextStage(stageNumber) {
+            const current = document.querySelector('.stage.active');
+            const next = document.getElementById(`stage-${stageNumber}`);
+            
+            current.classList.remove('active');
+            setTimeout(() => {
+                next.classList.add('active');
+            }, 500);
+        }
+
+        /* --- STAGE 2: PASSCODE --- */
+        let passcode = "";
+        const passcodeDisplay = document.getElementById('passcode-display');
+        const keyboardDiv = document.getElementById('keyboard');
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+        
+        alphabet.split('').forEach(letter => {
+            const btn = document.createElement('button');
+            btn.className = "btn-mobile bg-gray-900 border border-gray-700 rounded text-sm hover:border-gold hover:text-gold transition-colors";
+            btn.innerText = letter;
+            btn.onclick = () => handleKey(letter);
+            keyboardDiv.appendChild(btn);
+        });
+
+        function handleKey(key) {
+            if (key === 'DEL') { passcode = passcode.slice(0, -1); } 
+            else if (key === 'SPACE') { if (passcode.length < 15) passcode += " "; } 
+            else { if (passcode.length < 15) passcode += key; }
+            passcodeDisplay.innerText = passcode;
+        }
+
+        function checkPasscode() {
+            const normalizedInput = passcode.trim().toUpperCase();
+            if (normalizedInput === "AYANFE MHI" || normalizedInput === "ÀYÀNFÉ MHI") {
+                passcodeDisplay.innerText = "ÀYÀNFÉ MHI";
+                passcodeDisplay.classList.add('text-green-500', 'border-green-500');
+                setTimeout(() => nextStage(3), 1000);
+            } else {
+                const stage2 = document.getElementById('stage-2');
+                stage2.classList.add('shake');
+                passcodeDisplay.classList.add('text-red-500', 'border-red-500');
+                setTimeout(() => {
+                    stage2.classList.remove('shake');
+                    passcodeDisplay.classList.remove('text-red-500', 'border-red-500');
+                    passcode = "";
+                    passcodeDisplay.innerText = "";
+                }, 500);
+            }
+        }
+
+        /* --- STAGE 3: BIOMETRIC SCAN --- */
+        let scanInterval;
+        let scanProgress = 0;
+        const progressBar = document.getElementById('scan-progress');
+        const scanStatus = document.getElementById('scan-status');
+        const scannerBtn = document.getElementById('scanner-btn');
+
+        function startScan(e) {
+            if(e) e.preventDefault();
+            scanProgress = 0;
+            progressBar.style.width = '0%';
+            scanStatus.style.opacity = '1';
+            scannerBtn.classList.add('border-gold', 'scale-95');
+            
+            scanInterval = setInterval(() => {
+                scanProgress += 5;
+                progressBar.style.width = `${scanProgress}%`;
+                
+                if (scanProgress >= 100) {
+                    clearInterval(scanInterval);
+                    scanStatus.innerText = "Access Granted";
+                    scanStatus.classList.add('text-green-500');
+                    scannerBtn.classList.replace('border-gold', 'border-green-500');
+                    scannerBtn.classList.remove('scale-95');
+                    setTimeout(() => nextStage(4), 800);
+                }
+            }, 100);
+        }
+
+        function stopScan(e) {
+            if(e) e.preventDefault();
+            clearInterval(scanInterval);
+            scannerBtn.classList.remove('scale-95');
+            if (scanProgress < 100) {
+                scanProgress = 0;
+                progressBar.style.width = '0%';
+                scanStatus.style.opacity = '0';
+                scannerBtn.classList.remove('border-gold');
+            }
+        }
+
+        /* --- STAGE 4: SCRAMBLE --- */
+        const scrambledChars = ['L','A','O','V','O','L','S','E','F','I','N','M','E','I'];
+        const targetScramble = "OLALOVESNIFEMI";
+        let currentScramble = "";
+        
+        const scrambleLettersDiv = document.getElementById('scramble-letters');
+        const scrambleAnswerDiv = document.getElementById('scramble-answer');
+
+        scrambledChars.forEach((char, index) => {
+            const btn = document.createElement('button');
+            btn.className = "btn-mobile w-10 bg-gray-800 border border-gray-600 rounded font-bold hover:border-gold transition-colors scramble-btn";
+            btn.innerText = char;
+            btn.id = `scramble-char-${index}`;
+            btn.onclick = () => selectScrambleChar(char, btn.id);
+            scrambleLettersDiv.appendChild(btn);
+        });
+
+        function selectScrambleChar(char, id) {
+            const btn = document.getElementById(id);
+            if(btn.style.visibility === 'hidden') return;
+            
+            btn.style.visibility = 'hidden';
+            currentScramble += char;
+            
+            const ansLetter = document.createElement('span');
+            ansLetter.className = "bg-gold text-noir font-bold px-2 py-1 rounded mx-0.5 animate-fade-in-up";
+            ansLetter.innerText = char;
+            scrambleAnswerDiv.appendChild(ansLetter);
+
+            checkScramble();
+        }
+
+        function clearScramble() {
+            currentScramble = "";
+            scrambleAnswerDiv.innerHTML = "";
+            document.querySelectorAll('.scramble-btn').forEach(btn => btn.style.visibility = 'visible');
+        }
+
+        function checkScramble() {
+            if (currentScramble.length === targetScramble.length) {
+                if (currentScramble === targetScramble) {
+                    scrambleAnswerDiv.classList.add('border-green-500', 'bg-green-900', 'bg-opacity-20');
+                    setTimeout(() => nextStage(5), 1000);
+                } else {
+                    scrambleAnswerDiv.classList.add('shake', 'border-red-500');
+                    setTimeout(() => {
+                        scrambleAnswerDiv.classList.remove('shake', 'border-red-500');
+                        clearScramble();
+                    }, 600);
+                }
+            }
+        }
+
+        /* --- STAGE 5: INTERROGATION --- */
+        function checkAnswer(questionNum, btn, isCorrect) {
+            const container = document.getElementById('interrogation-container');
+            
+            if (isCorrect) {
+                btn.classList.add('bg-green-600', 'border-green-500', 'text-white', 'scale-105');
+                
+                setTimeout(() => {
+                    if (questionNum === 1) {
+                        const q1 = document.getElementById('q1-container');
+                        const q2 = document.getElementById('q2-container');
+                        
+                        // Fade out Q1
+                        q1.classList.add('opacity-0');
+                        setTimeout(() => {
+                            q1.classList.add('hidden');
+                            // Fade in Q2
+                            q2.classList.remove('hidden');
+                            setTimeout(() => q2.classList.remove('opacity-0'), 50);
+                        }, 500);
+
+                        btn.classList.remove('bg-green-600', 'border-green-500', 'text-white', 'scale-105');
+                    } else if (questionNum === 2) {
+                        nextStage(6);
+                    }
+                }, 800); 
+
+            } else {
+                container.classList.add('shake');
+                btn.classList.add('bg-red-600', 'border-red-500', 'text-white');
+                
+                setTimeout(() => {
+                    container.classList.remove('shake');
+                    btn.classList.remove('bg-red-600', 'border-red-500', 'text-white');
+                }, 600);
+            }
+        }
+
+        /* --- STAGE 6: REVEAL BUTTONS --- */
+        const btnNo = document.getElementById('btn-no');
+        
+        function moveButton() {
+            btnNo.style.position = 'fixed';
+            const randomX = Math.floor(Math.random() * (window.innerWidth - btnNo.offsetWidth));
+            const randomY = Math.floor(Math.random() * (window.innerHeight - btnNo.offsetHeight));
+            
+            btnNo.style.left = `${randomX}px`;
+            btnNo.style.top = `${randomY}px`;
+        }
+
+        btnNo.addEventListener('mouseover', moveButton);
+        btnNo.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            moveButton();
+        });
+
+        function triggerYes() {
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 }, colors: ['#d4af37', '#ffffff', '#1a1a1a'] });
+            document.querySelector('#stage-6 p').innerText = "Target Secured!";
+            document.getElementById('btn-yes').innerText = "Case Closed";
+            btnNo.style.display = 'none';
+        }
+    </script>
+</body>
+</html>
